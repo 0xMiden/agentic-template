@@ -8,9 +8,7 @@ FAILED=0
 PROJECT_DIR="$CLAUDE_PROJECT_DIR/project-template"
 if [[ -d "$PROJECT_DIR/contracts" ]]; then
   echo "=== Verifying project-template contracts ==="
-  cd "$PROJECT_DIR/integration" || exit 2
-
-  if cargo test -p integration --release --locked 2>&1; then
+  if bash "$CLAUDE_PROJECT_DIR/scripts/journey.sh" contracts 2>&1; then
     echo "project-template: integration tests passed"
   else
     echo "project-template: integration tests FAILED"

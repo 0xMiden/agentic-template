@@ -1,14 +1,14 @@
-# Agent entry: Miden v0.17
+# Agent entry: Miden v0.19
 
-Read `docs/agent-first-v017.md` before proposing or changing an app. Read the workflow below, then the submodule's guidance and relevant installed skills.
+Read `docs/agent-first-v019.md` before proposing or changing an app. Read the workflow below, then the submodule's guidance and relevant installed skills.
 This index supplements the workflow; it does not replace app validation gates.
 
 ## Release-matched context
 
-- Project: `e941949b1cb244f1557ace1c58dca0dc7a898da8`.
-- Frontend: `71fb5bb0a205224d04a7d0264fad2cecc8d4478d`.
-- Miden channel: `project-template/miden-toolchain.toml` (0.17.0).
-- Rust resolution: `project-template/Cargo.lock`; guest SDK: contract manifests.
+- Project: `190fbd12cfc0ef199362e23924274d1146909f1a`.
+- Frontend: `ea5778e7b3593096d3e4c9e10571211d025287bd`.
+- Contract channel: `project-template/miden-toolchain.toml` (0.17.0).
+- Host Rust 1.100.1 uses `project-template/Cargo.lock`. Contract builds use `project-template/contracts/rust-toolchain.toml` and the guest SDK in the contract manifests.
 - Browser resolution: `frontend-template/package.json` and `yarn.lock`.
 - Rust/local-node patterns: `project-template/.claude/skills/`.
 - Browser API context (read these installed guides before using SDK APIs):
@@ -89,8 +89,8 @@ This template supports two modes.
    - Exit criteria: all state assertions pass, node logs are clean
 
 4. Copy artifacts and deploy
-   - Deploy contracts to testnet using integration binaries
-   - Copy `.masp` files from `project-template/masm-output/` (or the contract's `target/` directory) into `frontend-template/public/packages/`
+   - Use the Testnet counter binary only when authorized. The frontend ships without a deployment address.
+   - Run `bash scripts/journey.sh artifacts` to copy both rebuilt packages into `frontend-template/public/packages/`
    - The frontend loads these at runtime via the Miden SDK
 
 5. Build the frontend in `frontend-template/`
@@ -105,7 +105,7 @@ This template supports two modes.
 |------|-----------|
 | Write or edit smart contracts | `project-template/contracts/` |
 | Write or edit integration tests | `project-template/integration/tests/` |
-| Validate contracts against local node | `project-template/integration/src/bin/` |
+| Validate the counter against a local node | `examples/local-counter/` |
 | Deploy contracts to testnet | `project-template/integration/src/bin/` |
 | Write or edit frontend components | `frontend-template/src/` |
 | Write or edit frontend tests | `frontend-template/src/__tests__/` |
@@ -113,7 +113,7 @@ This template supports two modes.
 ## Automated Verification
 
 Hooks run automatically on every file edit:
-- Editing files in `project-template/contracts/` triggers `cargo miden build` on the modified contract
+- Editing files in `project-template/contracts/` triggers `miden build --release` on the modified contract
 - Editing files in `frontend-template/src/` triggers TypeScript type checking and affected test runs
 
 On task completion, a full verification runs: contract integration tests + frontend tests + typecheck + build.
@@ -122,12 +122,12 @@ On task completion, a full verification runs: contract integration tests + front
 
 **Build a contract:**
 ```
-cargo miden build --manifest-path project-template/contracts/<name>/Cargo.toml --release
+(cd project-template/contracts/counter-account && miden build --release)
 ```
 
 **Run contract integration tests:**
 ```
-cd project-template/integration && cargo test -p integration --release --locked
+bash scripts/journey.sh contracts
 ```
 
 **Local-node validation:**
@@ -163,7 +163,7 @@ Three skill sources are available to agents launched at the parent root. Every n
 | `rust-sdk-source-guide` | advanced multi-contract patterns or exploring `protocol`, `compiler`, `rust-sdk`, `tutorials` source repos. Documents Plan Mode and verification-driven dev for contract work. |
 | `local-node-validation` | MockChain tests pass and the contract needs to be validated against a real local Miden node before the frontend phase. |
 | `miden-client-cli` | installing or using the `miden client` CLI via midenup or direct `cargo install`; canonical command and config reference. Project-template only. |
-| `account-code-upgrades` | upgrading existing accounts in v0.17: authority, direct client requests, network upgrade notes, configuration ordering, fees and validation. |
+| `account-code-upgrades` | upgrading existing accounts in v0.19: authority, direct client requests, network upgrade notes, configuration ordering, fees and validation. |
 | `rust-client-patterns` | Rust client transaction requests, multisig authentication and state sync; also documents conventions for the upstream Rust client internals. |
 
 ### `frontend-template/.claude/skills/` (11 skills after install, app-developer)

@@ -59,8 +59,8 @@ def main():
     env = dict(os.environ, MIDEN_LOCAL_NODE_STATE=str(node_state),
                MIDEN_LOCAL_RPC_PORT=str(args.rpc_port), MIDEN_LOCAL_HEALTH_PORT=str(args.health_port))
     compose = ['docker', 'compose', '-p', f'miden-counter-{run_id}', '-f', str(ROOT / 'local-node/compose.yml')]
-    report = {'run_id': run_id, 'rpc': rpc, 'state': str(run_dir), 'node_version': '0.17.0',
-              'client_version': '0.17.2', 'expected_count': args.expected_count,
+    report = {'run_id': run_id, 'rpc': rpc, 'state': str(run_dir), 'node_version': '0.18.4',
+              'client_version': '0.19.1', 'expected_count': args.expected_count,
               'kind': 'real-local-node', 'passed': False}
     code = 1
     started = False
@@ -74,10 +74,10 @@ def main():
 
     signal.signal(signal.SIGTERM, terminate)
     try:
-        # Pinned Rust nightly and Cargo.lock, separate from the guest compiler pin.
+        # Pinned host Rust and Cargo.lock, separate from the guest compiler pin.
         target = ROOT / 'tools/local-counter-target'
         build_env = dict(env, CARGO_TARGET_DIR=str(target))
-        subprocess.run(['cargo', '+nightly-2026-09-01', 'build', '--release', '--locked',
+        subprocess.run(['cargo', '+1.100.1', 'build', '--release', '--locked',
                         '--manifest-path', str(ROOT / 'examples/local-counter/Cargo.toml')], check=True, env=build_env)
         subprocess.run(compose + ['build'], check=True, env=env)
         started = True

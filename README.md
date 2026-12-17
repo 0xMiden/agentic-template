@@ -2,7 +2,7 @@
 
 A full-stack Miden development workspace AND an expert Miden companion in one repo. Build Miden dApps end-to-end (Rust smart contracts + React frontend), or use the same setup as a Miden wizard for architecture, debugging, MASM, and design decisions — anything you're working on in the Miden ecosystem.
 
-Start the pinned v0.17 journey with [the agent-first guide](docs/agent-first-v017.md) and `bash scripts/journey.sh doctor`.
+Start the pinned v0.19 journey with [the agent-first guide](docs/agent-first-v019.md) and run `bash scripts/journey.sh doctor` after setup.
 
 ## Two ways to use this repo
 
@@ -16,10 +16,11 @@ Both modes share the same skills, slash commands, and verification hooks. Pick t
 
 ### Prerequisites
 
-- [Rust/rustup](https://rustup.rs/) (the project pins its contract nightly)
-- [midenup](https://github.com/0xMiden/midenup) toolchain (provides `cargo-miden`)
-- [Node.js](https://nodejs.org/) (v18+)
-- [Yarn](https://yarnpkg.com/) (v1)
+- [Rust/rustup](https://rustup.rs/) (host Rust 1.100.1 and contract nightly-2026-09-01)
+- [midenup](https://github.com/0xMiden/midenup) for the pinned 0.17.0 contract toolchain
+- [Node.js](https://nodejs.org/) 24
+- [Yarn Classic](https://classic.yarnpkg.com/) 1.22.22
+- Python 3 and Docker with Compose for the local counter stage
 
 ### Clone
 
@@ -39,9 +40,10 @@ git submodule update --init --recursive
 ```bash
 # Checks prerequisites, installs the Miden toolchain, runs locked yarn install, and pre-builds contracts
 bash setup.sh
+bash scripts/journey.sh doctor
 ```
 
-`setup.sh` auto-installs Rust, midenup, and Yarn v1 (via npm, when Node and npm are available) if missing; Yarn v2+ is rejected. Node.js v18+ must be installed manually if missing.
+`setup.sh` auto-installs Rust, midenup, and Yarn v1 (via npm, when Node and npm are available) if missing. Install Node 24 first. Use Yarn Classic to preserve the frontend lockfile.
 
 ## Structure
 
@@ -49,7 +51,8 @@ bash setup.sh
 agentic-template/
   project-template/           # Miden smart contracts (Rust SDK)
     contracts/                 # Account components, note scripts, tx scripts
-    integration/               # MockChain tests + local-node validation binaries
+    integration/               # MockChain tests + Testnet counter binary
+  examples/local-counter/      # Rust validator for the disposable Docker chain
   frontend-template/           # Miden web frontend (React + TypeScript)
     src/                       # React components, hooks, tests
     public/packages/           # Compiled contract artifacts (.masp files)
@@ -61,7 +64,7 @@ Contracts first, validate against a real local node, then frontend. Frontend wor
 
 1. **Build contracts** in `project-template/contracts/` (compile to `.masp` packages).
 2. **MockChain tests** in `project-template/integration/tests/` — validate state transitions, note lifecycle, output notes.
-3. **Local-node validation** (gate): run a Rust client binary in `project-template/integration/src/bin/` against a local Miden node. Both must be clean before frontend work begins.
+3. **Local-node validation** runs the Rust binary in `examples/local-counter/` against a fresh, fee-free Docker chain. Check both commitments, the final count and the node log.
 4. **Copy artifacts** — drop `.masp` files into `frontend-template/public/packages/`.
 5. **Build the frontend** in `frontend-template/src/`. Mirror the validated Rust binary flow; TDD recommended.
 
@@ -69,16 +72,20 @@ Quick reference:
 
 ```bash
 # Build a single contract
-(cd project-template/contracts/<name> && miden build --release)
+(cd project-template/contracts/counter-account && miden build --release)
 
 # Run all MockChain integration tests
-(cd project-template/integration && cargo test -p integration --release --locked)
+bash scripts/journey.sh contracts
 
 # From the repository root, validate this counter on a disposable Docker chain
 MIDEN_ALLOW_LOCAL=1 bash scripts/journey.sh local
 # Adapt the included example and pinned local-node skill for another app.
 
-# Start the frontend
+# Copy the tested pair, run frontend tests and build
+bash scripts/journey.sh artifacts
+bash scripts/journey.sh frontend
+
+# The counter starts unconfigured. See the guide for Testnet deployment.
 (cd frontend-template && yarn dev)
 ```
 
@@ -144,13 +151,13 @@ Five cross-cutting commands from `agent-tools/commands/` are useful at the paren
 
 | Trigger | Action |
 |---|---|
-| Edit contract file | Auto-build the modified contract (`cargo miden build`) |
+| Edit contract file | Auto-build the modified contract (`miden build --release`) |
 | Edit frontend file | Type check + run affected tests |
 | Task completion | Full verification: contract tests + frontend tests + typecheck + build |
 
 ## Updating Submodules
 
-To pull the latest changes from both templates:
+For a deliberate upgrade, review both upstream changes and update the matching pins in the guide, `CLAUDE.md` and `scripts/journey.sh`. Validate the new pair before committing.
 
 ```bash
 git submodule update --remote --merge
