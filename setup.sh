@@ -3,8 +3,8 @@
 # setup.sh -- one-command prerequisite installer for the agentic-template.
 #
 # Detects Rust, midenup, Node.js, and Yarn. Installs Rust (rustup) and
-# midenup if missing. Detect-only for Node and Yarn major version (does
-# not auto-install Node, refuses Yarn v2+). Runs `yarn install` in
+# midenup if missing. Checks Node and installs Yarn Classic if absent.
+# Runs `yarn install --frozen-lockfile` in
 # frontend-template and pre-builds every contract under
 # project-template/contracts/.
 #
@@ -14,9 +14,6 @@ set -euo pipefail
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 cd "$SCRIPT_DIR"
-
-REQUIRED_NODE_MAJOR=18
-MIDENUP_GIT_URL="https://github.com/0xMiden/midenup"
 
 info()   { printf "%s\n" "$*"; }
 header() { printf "\n[%s/6] %s\n" "$1" "$2"; }
@@ -33,6 +30,7 @@ source_cargo_env() {
 
 check_or_install_rust() {
   if have cargo && have rustc; then
+    have rustup || fail "step 1/6: rustup is required to select the host and contract toolchains"
     info "Rust found: $(rustc --version)"
     return 0
   fi
@@ -46,14 +44,9 @@ check_or_install_rust() {
 }
 
 check_or_install_midenup() {
-  # Step 2a: ensure midenup binary exists. midenup is published on crates.io
-  # as 0.2.0, but the latest channel manifest support and recent fixes only
-  # land on origin/main; per the midenup README, install from --git until a
-  # newer release ships.
   if ! have midenup; then
-    info "midenup not found. Installing via 'cargo install --git $MIDENUP_GIT_URL midenup'."
-    cargo install --git "$MIDENUP_GIT_URL" midenup \
-      || fail "step 2/6: cargo install --git $MIDENUP_GIT_URL midenup failed"
+    info "midenup not found. Installing via 'cargo install midenup'."
+    cargo install midenup || fail "step 2/6: cargo install midenup failed"
     source_cargo_env
     have midenup || fail "step 2/6: midenup not on PATH after install"
     info "midenup installed at $(command -v midenup)"
@@ -61,8 +54,7 @@ check_or_install_midenup() {
     info "midenup found at $(command -v midenup)"
   fi
 
-  # Step 2b: ensure 'midenup init' has produced the 'miden' symlink in
-  # $CARGO_HOME/bin. Safe to rerun: midenup init is idempotent.
+  # midenup init creates the miden symlink in $CARGO_HOME/bin.
   if ! have miden; then
     info "miden symlink not on PATH; running 'midenup init'."
     midenup init || fail "step 2/6: midenup init failed"
@@ -70,27 +62,19 @@ check_or_install_midenup() {
     have miden || fail "step 2/6: miden still not on PATH after midenup init (ensure ~/.cargo/bin is in PATH)"
   fi
 
-  # Respect the checked-in project channel rather than the mutable stable alias.
-  local channel
-  channel="$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$SCRIPT_DIR/project-template/miden-toolchain.toml")"
-  [ -n "$channel" ] || fail "step 2/6: missing project Miden channel"
-  ( cd "$SCRIPT_DIR/project-template" && midenup install "$channel" ) \
-    || fail "step 2/6: cannot install $channel; check midenup compatibility and network access"
-
+  # Omitting the channel installs only the components in the project's profile.
+  [ -f "$SCRIPT_DIR/project-template/miden-toolchain.toml" ] \
+    || fail "step 2/6: missing project toolchain. Initialize the submodules first."
+  [ "${MIDENUP_TOOLCHAIN:-0.17.0}" = 0.17.0 ] \
+    || fail "step 2/6: MIDENUP_TOOLCHAIN overrides the project channel. Unset it before setup."
+  ( cd "$SCRIPT_DIR/project-template" && midenup install ) \
+    || fail "step 2/6: cannot install the project toolchain. Check network access and update midenup with cargo install midenup."
 }
 
 check_node() {
-  if ! have node; then
-    fail "step 3/6: Node.js not found. Install Node v$REQUIRED_NODE_MAJOR+ from https://nodejs.org/ or via your preferred version manager (nvm, fnm, asdf), then re-run setup.sh."
-  fi
-  local version major
-  version="$(node --version)"
-  major="${version#v}"
-  major="${major%%.*}"
-  if [ "$major" -lt "$REQUIRED_NODE_MAJOR" ]; then
-    fail "step 3/6: Node.js $version is too old. Install Node v$REQUIRED_NODE_MAJOR+ from https://nodejs.org/, then re-run setup.sh."
-  fi
-  info "Node.js found: $version"
+  have node || fail "step 3/6: Node.js not found. Install Node 24 from https://nodejs.org/ and re-run setup.sh."
+  bash "$SCRIPT_DIR/scripts/check-node.sh"
+  info "Node.js found: $(node --version)"
 }
 
 check_or_install_yarn() {
@@ -105,10 +89,10 @@ check_or_install_yarn() {
     return 0
   fi
   if ! have npm; then
-    fail "step 4/6: npm is required to install Yarn but was not found. Re-install Node.js v$REQUIRED_NODE_MAJOR+ to provide it."
+    fail "step 4/6: npm is required to install Yarn but was not found. Re-install Node.js 24 to provide it."
   fi
-  info "Yarn not found. Installing Yarn v1 via 'npm install -g yarn'."
-  npm install -g yarn || fail "step 4/6: npm install -g yarn failed"
+  info "Yarn not found. Installing Yarn v1 via 'npm install -g yarn@1.22.22'."
+  npm install -g yarn@1.22.22 || fail "step 4/6: npm install -g yarn@1.22.22 failed"
   info "Yarn installed: $(yarn --version)"
 }
 
@@ -133,7 +117,7 @@ build_contracts() {
     fail "step 6/6: miden command not found on PATH. Run 'midenup init' to create the symlink, and ensure ~/.cargo/bin is on PATH."
   fi
   # Build from inside each contract directory so rustup picks up the
-  # project-template/rust-toolchain.toml pin (cargo searches upward from cwd,
+  # project-template/contracts/rust-toolchain.toml pin (cargo searches upward from cwd,
   # not from --manifest-path).
   local pkg_dir pkg built=0
   for pkg_dir in "$contracts_dir"/*/; do

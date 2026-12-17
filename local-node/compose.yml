@@ -2,12 +2,12 @@ name: miden-agentic-local-counter
 services:
   node:
     build: .
-    image: miden-agentic-local-counter:0.17.0
+    image: miden-agentic-local-counter:0.18.4
     restart: "no"
     environment:
       RUST_LOG: info
     labels:
-      dev.resource.task: agentic-v017-local-counter
+      dev.resource.task: agentic-v019-local-counter
       dev.resource.kind: service
     ports:
       # Host Rust validator is the sole consumer of these two loopback ports.

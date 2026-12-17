@@ -1,6 +1,6 @@
-"""Fee-free node from released v0.17.0 binaries; public insecure test fixtures only."""
+"""Fee-free node from released v0.18.4 binaries; public insecure test fixtures only."""
 import http.server
-import json
+import os
 from pathlib import Path
 import signal
 import socket
@@ -37,34 +37,28 @@ signal.signal(signal.SIGINT, stop)
 
 try:
     # No reset path: Docker must receive a new disposable directory each run.
-    for name in ['usdcx', 'genesis', 'accounts', 'validator', 'node', 'ntx']:
+    for name in ['usdcx', 'validator', 'node', 'ntx']:
         (DATA / name).mkdir()
-    distributor = ''
-    config = {'accounts': {'owner': distributor, 'attest_admins': [], 'pausers': [], 'unpausers': [], 'blocklist_managers': []},
-              'faucet': {'seed': '0x55534443582d4641554345540000000000000000000000000000000000000000',
-                         'token_supply': 1000000000000000, 'domain': 10007, 'min_burn_amount': 1,
-                         'verification_base_fee': 0, 'attesters': []}}
     # Genesis utility writes its accounts into its current working directory.
-    import os
     os.chdir(DATA / 'usdcx')
-    output = run('miden-usdcx-genesis', 'new-distributor')
+    output = run('miden-genesis', 'new-distributor')
     distributor = next(line.split('hex:')[1].strip() for line in output.splitlines() if line.strip().startswith('hex:'))
-    config['accounts']['owner'] = distributor
-    Path('config.json').write_text(json.dumps(config))
-    print(run('miden-usdcx-genesis', 'faucet'))
-    print(run('miden-usdcx-genesis', 'prefund'))
+    print(run('miden-genesis', 'faucet', '--owner', distributor,
+              '--seed', '0x55534443582d4641554345540000000000000000000000000000000000000000',
+              '--token-supply', '1000000000000000', '--min-burn-amount', '1', '--verification-base-fee', '0'))
+    print(run('miden-genesis', 'prefund'))
     signing = '9cbcf0fc18b2a4afeff56ef43ad96af92e804fae64615c9802cff2a182e9cae2'
     pubkey = run('miden-validator', 'pubkey', '--signing-key.hex', signing).strip()
-    print(run('miden-validator', 'genesis', '--genesis-block-directory', str(DATA / 'genesis'),
+    print(run('miden-genesis', 'build', '--genesis-block-directory', str(DATA / 'genesis'),
               '--accounts-directory', str(DATA / 'accounts'), '--native-faucet', str(DATA / 'usdcx/usdcx-faucet.mac'),
               '--funding-account', str(DATA / 'usdcx/distributor.genesis.mac'), '--verification-base-fee', '0',
               '--timestamp', str(int(time.time())), '--validator.key', pubkey))
     for binary, directory in [('miden-validator', 'validator'), ('miden-node', 'node'), ('miden-ntx-builder', 'ntx')]:
         print(run(binary, 'bootstrap', '--data-directory', str(DATA / directory), '--genesis', str(DATA / 'genesis/genesis.dat')))
     start('miden-validator', 'start', '--listen', '127.0.0.1:50101', '--data-directory', str(DATA / 'validator'),
+          '--recovery.url', 'http://127.0.0.1:57291',
           '--signing-key.hex', signing, '--encryption-key.hex', '9964dbb2590adeb415d3291b64a0a9991fbcac5adacb05ee17efee5296d081d7',
-          '--storage-key.epoch', '09' * 32, '--storage-key.setup-context', '/fixtures/setup-context.wire',
-          '--storage-key.public-key-set', '/fixtures/public-key-set.wire', '--storage-key.secret-share', '/fixtures/secret-share.wire')
+          '--storage-key.file', '/fixtures/storage-key.bundle')
     for attempt in range(30):
         if CHILDREN[0].poll() is not None:
             raise RuntimeError('Validator exited before readiness')
