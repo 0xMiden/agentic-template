@@ -2,12 +2,8 @@
 #
 # setup.sh -- one-command prerequisite installer for the agentic-template.
 #
-# Detects Rust, midenup, Node.js, and Yarn. Installs Rust (rustup) and
-# midenup if missing. Checks Node and installs Yarn Classic if absent.
-# Runs `yarn install --frozen-lockfile` in
-# frontend-template and pre-builds every contract under
-# project-template/contracts/.
-#
+# Prepare the native Rust host, install locked frontend dependencies and
+# assemble the two local MASM packages.
 # Safe to re-run. Does not modify shell rc files and never escalates privileges.
 
 set -euo pipefail
@@ -30,8 +26,8 @@ source_cargo_env() {
 
 check_or_install_rust() {
   if have cargo && have rustc; then
-    have rustup || fail "step 1/6: rustup is required to select the host and contract toolchains"
-    info "Rust found: $(rustc --version)"
+    have rustup || fail "step 1/6: rustup is required to select the pinned host toolchain"
+    info "Rust found"
     return 0
   fi
   info "Rust not found. Installing via rustup (non-interactive, --no-modify-path)."
@@ -43,32 +39,12 @@ check_or_install_rust() {
   info "Rust installed: $(rustc --version)"
 }
 
-check_or_install_midenup() {
-  if ! have midenup; then
-    info "midenup not found. Installing via 'cargo install midenup'."
-    cargo install midenup || fail "step 2/6: cargo install midenup failed"
-    source_cargo_env
-    have midenup || fail "step 2/6: midenup not on PATH after install"
-    info "midenup installed at $(command -v midenup)"
-  else
-    info "midenup found at $(command -v midenup)"
-  fi
-
-  # midenup init creates the miden symlink in $CARGO_HOME/bin.
-  if ! have miden; then
-    info "miden symlink not on PATH; running 'midenup init'."
-    midenup init || fail "step 2/6: midenup init failed"
-    source_cargo_env
-    have miden || fail "step 2/6: miden still not on PATH after midenup init (ensure ~/.cargo/bin is in PATH)"
-  fi
-
-  # Omitting the channel installs only the components in the project's profile.
-  [ -f "$SCRIPT_DIR/project-template/miden-toolchain.toml" ] \
-    || fail "step 2/6: missing project toolchain. Initialize the submodules first."
-  [ "${MIDENUP_TOOLCHAIN:-0.17.0}" = 0.17.0 ] \
-    || fail "step 2/6: MIDENUP_TOOLCHAIN overrides the project channel. Unset it before setup."
-  ( cd "$SCRIPT_DIR/project-template" && midenup install ) \
-    || fail "step 2/6: cannot install the project toolchain. Check network access and update midenup with cargo install midenup."
+check_project() {
+  local project="$SCRIPT_DIR/project-template"
+  [ -f "$project/integration/src/bin/assemble.rs" ] \
+    || fail "step 2/6: missing MASM assembler. Check the project-template sources."
+  [[ "$(cd "$project" && rustc --version)" == "rustc 1.100.1 "* ]] \
+    || fail "step 2/6: expected the project's Rust 1.100.1 toolchain"
 }
 
 check_node() {
@@ -109,43 +85,22 @@ install_frontend_deps() {
 }
 
 build_contracts() {
-  local contracts_dir="$SCRIPT_DIR/project-template/contracts"
-  if [ ! -d "$contracts_dir" ]; then
-    fail "step 6/6: $contracts_dir not found. Did you clone with --recurse-submodules?"
-  fi
-  if ! have miden; then
-    fail "step 6/6: miden command not found on PATH. Run 'midenup init' to create the symlink, and ensure ~/.cargo/bin is on PATH."
-  fi
-  # Build from inside each contract directory so rustup picks up the
-  # project-template/contracts/rust-toolchain.toml pin (cargo searches upward from cwd,
-  # not from --manifest-path).
-  local pkg_dir pkg built=0
-  for pkg_dir in "$contracts_dir"/*/; do
-    [ -f "${pkg_dir}Cargo.toml" ] || continue
-    pkg="$(basename "$pkg_dir")"
-    info "Building contract: $pkg"
-    ( cd "$pkg_dir" && miden build --release ) \
-      || fail "step 6/6: miden build failed for $pkg"
-    built=$((built + 1))
-  done
-  if [ "$built" -eq 0 ]; then
-    fail "step 6/6: no contracts found under $contracts_dir"
-  fi
-  info "Built $built contract(s)."
+  ( cd "$SCRIPT_DIR/project-template" && cargo run --release --locked --bin assemble ) \
+    || fail "step 6/6: could not assemble the counter and increment note"
 }
 
 print_path_advice_if_needed() {
   case ":$PATH:" in
     *":$HOME/.cargo/bin:"*) return 0 ;;
   esac
-  printf "\nNote: ~/.cargo/bin is not in your PATH. Add this line to your shell rc to make miden available in new shells:\n  export PATH=\"\$HOME/.cargo/bin:\$PATH\"\n"
+  printf "\nNote: ~/.cargo/bin is not in your PATH. Add this line to your shell rc to make Cargo available in new shells:\n  export PATH=\"\$HOME/.cargo/bin:\$PATH\"\n"
 }
 
 main() {
   header 1 "Checking Rust toolchain"
   check_or_install_rust
-  header 2 "Checking midenup"
-  check_or_install_midenup
+  header 2 "Checking MASM project and host Rust"
+  check_project
   header 3 "Checking Node.js"
   check_node
   header 4 "Checking Yarn"

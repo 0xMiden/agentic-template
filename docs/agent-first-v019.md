@@ -20,7 +20,7 @@ the release context before applying these commands.
 | Resource | Read it for |
 | --- | --- |
 | Root `AGENTS.md` and `CLAUDE.md` | Agent entry, pinned context, gates and evidence |
-| `project-template/README.md`, `CLAUDE.md`, `.claude/skills/` | Rust contracts, client, MockChain and local-node patterns |
+| `project-template/README.md`, `CLAUDE.md`, `.claude/skills/` | MASM contracts, Rust client, MockChain and local-node patterns |
 | `frontend-template/AGENTS.md` | Browser app flow and installed SDK guidance |
 | Installed `@miden-sdk/*/AGENTS.md` and synced skills | APIs matching the installed browser packages |
 | [Agent tools](https://github.com/0xMiden/agent-tools/tree/b746c50e25bb027bc78ab7510e2a9bc2c15b44a9) | Shared protocol/MASM/review guidance; follow its install instructions |
@@ -36,24 +36,22 @@ agents: run the journey commands explicitly and read their output.
 
 | Layer | Reviewed baseline |
 | --- | --- |
-| Project submodule | `190fbd12cfc0ef199362e23924274d1146909f1a` |
-| Frontend submodule | `ea5778e7b3593096d3e4c9e10571211d025287bd` |
-| Contract channel / compiler / guest SDK | `0.17.0` / `0.11.0` / `0.15.0` |
+| Project submodule | `992b19fac4ac0b27874e8dad2be6d0eb8eec5a69` |
+| Frontend submodule | `b7853f8a2f0d7b0807d339fa00757c8e14610c1f` |
+| MASM assembler and package format | `miden-assembly 0.36.7`, format 7 |
 | Protocol / Rust client and store / VM | `0.19.0` / `0.19.1` / `0.36.7` |
 | Browser core, React, adapters and tooling | `0.19.1` |
 | Host Rust / local node | `1.100.1` / `0.18.4` |
-| Rust contract toolchain | `nightly-2026-09-01`, from the checked-in file |
 
-Use the checked-in resolution. The contract channel supplies the guest
-compiler and libraries. The Rust client and browser SDK follow their own
-release schedules.
+Read the two `miden-project.toml` manifests under `project-template/contracts/`.
+The native assembler registers the storage schema before linking the note.
+For MockChain consult the testing skill. Guest Rust SDK examples apply
+only to older projects.
 
 ## 2. Diagnose, install, build and test
 
 Install Node 24. The locked Vitest suite fails on Node 26 when it reads `localStorage`.
-Setup can install Rust via rustup, midenup via
-`cargo install midenup` and Yarn Classic 1.22.22 via npm if missing.
-Check for stale `MIDENUP_TOOLCHAIN` or `CARGO_MIDEN` overrides first.
+Setup can install Rust via rustup and Yarn Classic 1.22.22 via npm if missing.
 
 ```bash
 bash setup.sh
@@ -61,13 +59,12 @@ bash scripts/journey.sh doctor
 bash scripts/journey.sh contracts
 ```
 
-Setup runs `midenup install` in `project-template` to select just the components
-in `miden-toolchain.toml`. It preserves the frontend lockfile and builds each
-contract from its own directory so rustup selects the contract nightly.
-`doctor` checks prerequisites and source pins without installing anything.
-The `contracts` and `testnet` stages set `MIDENUP_HOME` via `midenup show home`
-for managed builds. The locked integration test rebuilds both packages and
-asserts the MockChain counter transition on the v0.19 host.
+Setup checks the project's Rust 1.100.1 toolchain, preserves the frontend
+lockfile and runs `cargo run --release --locked --bin assemble` in
+`project-template/`. The locked integration test rebuilds both packages in
+`project-template/contracts/target/`, rejects consumption by a plain wallet
+and checks committed counts 0, 1 and 2. The local validator loads the same
+pair and checks the dependency commitment before connecting.
 
 ### Example prompt
 
@@ -109,7 +106,7 @@ A passing run does not establish browser or wallet behavior.
 For a different app, define state invariants and expected failures, implement
 contracts, add MockChain assertions, then adapt this real-node flow. Use the root
 `local` stage for this counter. The project submodule's `increment_count`
-binary targets Testnet.
+binary uses a funded network, selected with `--local` or `--testnet`.
 Read the [released node helper](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/scripts/start-test-node.sh)
 and the pinned local-node skill when extending the topology. Fee funding,
 account admission and private-note transport require separate validation;
@@ -165,7 +162,7 @@ prover settings.
 Restart Vite after changing environment variables. For an isolated browser
 store, set a distinct, stable `VITE_MIDEN_STORE_NAME` per workspace and chain.
 Keep the original origin, profile, network and store name to reopen existing
-data. Read the [upgrade notes](https://github.com/0xMiden/frontend-template/blob/ea5778e7b3593096d3e4c9e10571211d025287bd/README.md#upgrading-an-existing-browser-profile)
+data. Read the [upgrade notes](https://github.com/0xMiden/frontend-template/blob/b7853f8a2f0d7b0807d339fa00757c8e14610c1f/README.md#upgrading-an-existing-browser-profile)
 before using an older profile.
 
 ## Recover from a failed stage
@@ -173,9 +170,9 @@ before using an older profile.
 | Symptom | Check and next action |
 | --- | --- |
 | Missing binary / source directory | Initialize pinned submodules and run `bash setup.sh` |
-| Old midenup rejects manifest or migration | Upgrade midenup; preserve existing home/state. A fresh task-local `MIDENUP_HOME` avoids destructive reset |
-| Rust MSRV error using stable | Run `bash scripts/journey.sh contracts` with rustup to select host Rust 1.100.1 and the pinned guest nightly |
-| Package parse/version error | Rebuild under channel 0.17.0 and copy both fresh format-7 MASPs |
+| Missing MASM assembler | Check for the matching MASM project sources before running setup |
+| Rust MSRV error using stable | Run `bash scripts/journey.sh contracts` with rustup to select host Rust 1.100.1 |
+| Package parse/version error | Rebuild via the contracts stage and copy both fresh format-7 MASPs |
 | Counter unconfigured/not found | Supply deployed public compatible ID on the same chain; restart Vite |
 | Funding wait / expired challenge | Inspect account registration, funding note ID and sync state; bounded timeout is not cancellation |
 | Browser recursive WASM error | Serialize direct calls; do not wrap mutation hooks in nested locks |

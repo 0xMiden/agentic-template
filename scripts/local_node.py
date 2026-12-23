@@ -74,7 +74,7 @@ def main():
 
     signal.signal(signal.SIGTERM, terminate)
     try:
-        # Pinned host Rust and Cargo.lock, separate from the guest compiler pin.
+        # The validator and MASM assembler use the same host Rust version.
         target = ROOT / 'tools/local-counter-target'
         build_env = dict(env, CARGO_TARGET_DIR=str(target))
         subprocess.run(['cargo', '+1.100.1', 'build', '--release', '--locked',
