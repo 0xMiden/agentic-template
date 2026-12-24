@@ -5,8 +5,8 @@ This index supplements the workflow; it does not replace app validation gates.
 
 ## Release-matched context
 
-- Project: `992b19fac4ac0b27874e8dad2be6d0eb8eec5a69`.
-- Frontend: `b7853f8a2f0d7b0807d339fa00757c8e14610c1f`.
+- Project: `d179ff9589ba08427fa917d596c4216599731f60`.
+- Frontend: `3f884bc95dffb9db005b9c130d710848f37e30ed`.
 - Rust 1.100.1 runs the assembler and client with `project-template/Cargo.lock`. Read the two MASM projects under `contracts/` and the schema and linking code in `integration/src/packages.rs` before editing the counter.
 - Browser resolution: `frontend-template/package.json` and `yarn.lock`.
 - Rust/local-node patterns: `project-template/.claude/skills/`.

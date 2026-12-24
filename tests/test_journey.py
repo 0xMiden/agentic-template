@@ -49,8 +49,8 @@ class JourneyTests(unittest.TestCase):
     def test_doctor_checks_both_source_pins_and_requires_masm(self):
         self.tool('node', 'echo v20.20.2')
         self.tool('yarn', 'echo 1.22.22')
-        project = '992b19fac4ac0b27874e8dad2be6d0eb8eec5a69'
-        frontend = 'b7853f8a2f0d7b0807d339fa00757c8e14610c1f'
+        project = 'd179ff9589ba08427fa917d596c4216599731f60'
+        frontend = '3f884bc95dffb9db005b9c130d710848f37e30ed'
         for first, second, result in [(project, frontend, 0), ('other', frontend, 1),
                                      (project, 'other', 1)]:
             self.tool('git', f'if [[ "$2" == project-template ]]; then echo {first}; else echo {second}; fi')

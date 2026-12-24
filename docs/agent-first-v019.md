@@ -23,7 +23,7 @@ the release context before applying these commands.
 | `project-template/README.md`, `CLAUDE.md`, `.claude/skills/` | MASM contracts, Rust client, MockChain and local-node patterns |
 | `frontend-template/AGENTS.md` | Browser app flow and installed SDK guidance |
 | Installed `@miden-sdk/*/AGENTS.md` and synced skills | APIs matching the installed browser packages |
-| [Agent tools](https://github.com/0xMiden/agent-tools/tree/b746c50e25bb027bc78ab7510e2a9bc2c15b44a9) | Shared protocol/MASM/review guidance; follow its install instructions |
+| [Agent tools](https://github.com/0xMiden/agent-tools/tree/aa67fa3234a1b643bd50739760ea64a67fcdefa5) | Shared protocol/MASM/review guidance; follow its install instructions |
 | [Migration guide](https://github.com/0xMiden/docs/blob/b588fdabe9b13ef2eedb18cbd892f44dfaeaf25c/docs/builder/migration/index.md) | Upgrading a v0.18 app to v0.19 |
 | [Release dashboard](https://brianseong99.github.io/miden-release-dashboard/?release=0.19) | Dependency/release status and documentation publication |
 
@@ -36,8 +36,8 @@ agents: run the journey commands explicitly and read their output.
 
 | Layer | Reviewed baseline |
 | --- | --- |
-| Project submodule | `992b19fac4ac0b27874e8dad2be6d0eb8eec5a69` |
-| Frontend submodule | `b7853f8a2f0d7b0807d339fa00757c8e14610c1f` |
+| Project submodule | `d179ff9589ba08427fa917d596c4216599731f60` |
+| Frontend submodule | `3f884bc95dffb9db005b9c130d710848f37e30ed` |
 | MASM assembler and package format | `miden-assembly 0.36.7`, format 7 |
 | Protocol / Rust client and store / VM | `0.19.0` / `0.19.1` / `0.36.7` |
 | Browser core, React, adapters and tooling | `0.19.1` |
@@ -162,7 +162,7 @@ prover settings.
 Restart Vite after changing environment variables. For an isolated browser
 store, set a distinct, stable `VITE_MIDEN_STORE_NAME` per workspace and chain.
 Keep the original origin, profile, network and store name to reopen existing
-data. Read the [upgrade notes](https://github.com/0xMiden/frontend-template/blob/b7853f8a2f0d7b0807d339fa00757c8e14610c1f/README.md#upgrading-an-existing-browser-profile)
+data. Read the [upgrade notes](https://github.com/0xMiden/frontend-template/blob/3f884bc95dffb9db005b9c130d710848f37e30ed/README.md#upgrading-an-existing-browser-profile)
 before using an older profile.
 
 ## Recover from a failed stage
