@@ -4,16 +4,15 @@ use integration::helpers::{
     counter_storage_slot, create_account_from_package, create_basic_wallet_account,
     wait_for_commit, AccountCreationConfig, COUNTER_STORAGE_KEY,
 };
+use integration::packages::CounterPackages;
 use miden_client::{
     account::{component::InitStorageData, StorageMapKey},
     builder::ClientBuilder,
     keystore::FilesystemKeyStore,
     rpc::Endpoint,
     transaction::TransactionRequestBuilder,
-    utils::Deserializable,
 };
 use miden_client_sqlite_store::ClientBuilderSqliteExt;
-use miden_mast_package::Package;
 use miden_standards::testing::note::NoteBuilder;
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
@@ -50,12 +49,7 @@ async fn validate(
     contracts: PathBuf,
     expected: u64,
 ) -> Result<()> {
-    let load = |name: &str| -> Result<Package> {
-        let bytes = std::fs::read(contracts.join(name).join("target/miden/release/out.masp"))?;
-        Package::read_from_bytes(&bytes).context("Rebuild packages with the pinned compiler")
-    };
-    let counter_package = Arc::new(load("counter-account")?);
-    let note_package = load("increment-note")?;
+    let packages = CounterPackages::load(&contracts.join("target"))?;
     let keystore = Arc::new(FilesystemKeyStore::new(state.join("keystore"))?);
     let mut client = ClientBuilder::new()
         .grpc_client(&endpoint, Some(5_000))
@@ -77,7 +71,7 @@ async fn validate(
     storage.insert_map_entry(slot.clone(), COUNTER_STORAGE_KEY, 0_u64)?;
     let counter = create_account_from_package(
         &mut client,
-        counter_package,
+        Arc::new(packages.account),
         AccountCreationConfig {
             init_storage_data: storage,
             ..Default::default()
@@ -87,7 +81,7 @@ async fn validate(
     let sender = create_basic_wallet_account(&mut client, keystore, Default::default()).await?;
     println!("Counter account ID: {}", counter.id().to_hex());
     let note = NoteBuilder::new(sender.id(), client.rng())
-        .package(note_package)
+        .package(packages.note)
         .tag(0)
         .build()?;
     let publish = TransactionRequestBuilder::new()

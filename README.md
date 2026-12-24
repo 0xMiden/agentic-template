@@ -1,6 +1,6 @@
 # Miden Agentic Template
 
-A full-stack Miden development workspace AND an expert Miden companion in one repo. Build Miden dApps end-to-end (Rust smart contracts + React frontend), or use the same setup as a Miden wizard for architecture, debugging, MASM, and design decisions — anything you're working on in the Miden ecosystem.
+A full-stack Miden development workspace AND an expert Miden companion in one repo. Build Miden dApps end-to-end (MASM contracts, Rust client and React frontend), or use the same setup as a Miden wizard for architecture, debugging, MASM, and design decisions — anything you're working on in the Miden ecosystem.
 
 Start the pinned v0.19 journey with [the agent-first guide](docs/agent-first-v019.md) and run `bash scripts/journey.sh doctor` after setup.
 
@@ -16,8 +16,7 @@ Both modes share the same skills, slash commands, and verification hooks. Pick t
 
 ### Prerequisites
 
-- [Rust/rustup](https://rustup.rs/) (host Rust 1.100.1 and contract nightly-2026-09-01)
-- [midenup](https://github.com/0xMiden/midenup) for the pinned 0.17.0 contract toolchain
+- [Rust/rustup](https://rustup.rs/) (host Rust 1.100.1)
 - [Node.js](https://nodejs.org/) 24
 - [Yarn Classic](https://classic.yarnpkg.com/) 1.22.22
 - Python 3 and Docker with Compose for the local counter stage
@@ -38,20 +37,20 @@ git submodule update --init --recursive
 ### Install Dependencies
 
 ```bash
-# Checks prerequisites, installs the Miden toolchain, runs locked yarn install, and pre-builds contracts
+# Checks prerequisites, runs a frozen Yarn install and assembles the counter pair
 bash setup.sh
 bash scripts/journey.sh doctor
 ```
 
-`setup.sh` auto-installs Rust, midenup, and Yarn v1 (via npm, when Node and npm are available) if missing. Install Node 24 first. Use Yarn Classic to preserve the frontend lockfile.
+`setup.sh` auto-installs Rust and Yarn v1 (via npm, when Node and npm are available) if missing. Install Node 24 first. Use Yarn Classic to preserve the frontend lockfile.
 
 ## Structure
 
 ```
 agentic-template/
-  project-template/           # Miden smart contracts (Rust SDK)
+  project-template/           # MASM smart contracts and a native Rust host
     contracts/                 # Account components, note scripts, tx scripts
-    integration/               # MockChain tests + Testnet counter binary
+    integration/               # MASM assembler, MockChain tests + funded counter demo
   examples/local-counter/      # Rust validator for the disposable Docker chain
   frontend-template/           # Miden web frontend (React + TypeScript)
     src/                       # React components, hooks, tests
@@ -71,8 +70,8 @@ Contracts first, validate against a real local node, then frontend. Frontend wor
 Quick reference:
 
 ```bash
-# Build a single contract
-(cd project-template/contracts/counter-account && miden build --release)
+# Assemble the counter and its note
+(cd project-template && cargo run --release --locked --bin assemble)
 
 # Run all MockChain integration tests
 bash scripts/journey.sh contracts
@@ -96,7 +95,7 @@ See `CLAUDE.md` at the root for full exit criteria and the per-step skill map.
 No build pipeline required. Open Claude Code (or Codex) at the repository root and ask. The same skills the build mode uses are available here, just composed differently:
 
 - **Concepts & basics** — actor model, accounts/notes/transactions, P2ID/P2IDE/SWAP, Felt/Word semantics → `miden-concepts`
-- **Writing or reviewing contracts** → `rust-sdk-patterns`, `rust-sdk-pitfalls`, `rust-sdk-testing-patterns`
+- **Counter and note** → project MASM sources, `integration/src/packages.rs` and `rust-sdk-testing-patterns` for MockChain
 - **Writing or reviewing a frontend** → `react-sdk-patterns`, `frontend-pitfalls`, `web-client-usage`, `signer-integration`, `vite-wasm-setup`
 - **MASM authoring or debugging** → the MASM family in `0xMiden/agent-tools` (`masm-formatting`, `masm-doc-comments`, `masm-padding`, …)
 - **Architecture / planning** — compose multiple skills; reference the `examples/miden-bank` app in `0xMiden/tutorials`
@@ -151,13 +150,13 @@ Five cross-cutting commands from `agent-tools/commands/` are useful at the paren
 
 | Trigger | Action |
 |---|---|
-| Edit contract file | Auto-build the modified contract (`miden build --release`) |
+| Edit contract file | Reassemble both packages with the locked Rust host |
 | Edit frontend file | Type check + run affected tests |
 | Task completion | Full verification: contract tests + frontend tests + typecheck + build |
 
 ## Updating Submodules
 
-For a deliberate upgrade, review both upstream changes and update the matching pins in the guide, `CLAUDE.md` and `scripts/journey.sh`. Validate the new pair before committing.
+For a deliberate upgrade, review both upstream changes and update the matching pins in the guide, `CLAUDE.md`, `scripts/journey.sh` and `tests/test_journey.py`. Validate the new pair before committing.
 
 ```bash
 git submodule update --remote --merge

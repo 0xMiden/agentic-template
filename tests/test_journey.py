@@ -21,16 +21,17 @@ class JourneyTests(unittest.TestCase):
         self.bin.mkdir()
         self.log = self.root / 'calls'
         self.env = dict(os.environ, PATH=f'{self.bin}:/usr/bin:/bin', CALLS=str(self.log))
-        self.env.pop('MIDENUP_TOOLCHAIN', None)
-        for d in ['project-template/integration', 'frontend-template/node_modules',
+        for d in ['project-template/integration/src/bin', 'frontend-template/node_modules',
                   'project-template/contracts/counter-account',
                   'project-template/contracts/increment-note']:
             (self.root / d).mkdir(parents=True)
-        (self.root / 'project-template/miden-toolchain.toml').write_text('[toolchain]\nchannel = "0.17.0"\n')
+        (self.root / 'project-template/integration/src/bin/assemble.rs').touch()
         for name in ['counter-account', 'increment-note']:
-            (self.root / f'project-template/contracts/{name}/Cargo.toml').touch()
-        for name in ['cargo', 'rustc', 'rustup', 'miden', 'midenup', 'yarn', 'node', 'git']:
+            source = name.replace('-', '_') + '.masm'
+            (self.root / 'project-template/contracts' / name / source).touch()
+        for name in ['cargo', 'rustup', 'yarn', 'node', 'git']:
             self.tool(name)
+        self.tool('rustc', 'echo "rustc 1.100.1 (test)"')
 
     def tool(self, name, body='exit 0'):
         path = self.bin / name
@@ -45,14 +46,23 @@ class JourneyTests(unittest.TestCase):
         self.assertEqual(self.run_stage('contracts').returncode, 0)
         self.assertIn('project-template/integration:cargo:test -p integration --release --locked', self.log.read_text())
 
-    def test_managed_builds_select_project_toolchain_in_a_fresh_shell(self):
-        self.env.pop('MIDENUP_HOME', None)
-        self.tool('midenup', '[[ "$*" == "show home" ]] && echo /test/midenup')
-        self.tool('cargo', '[[ "$MIDENUP_HOME" == /test/midenup ]]')
-        self.assertEqual(self.run_stage('contracts').returncode, 0)
+    def test_doctor_checks_both_source_pins_and_requires_masm(self):
+        self.tool('node', 'echo v20.20.2')
+        self.tool('yarn', 'echo 1.22.22')
+        project = 'd179ff9589ba08427fa917d596c4216599731f60'
+        frontend = '3f884bc95dffb9db005b9c130d710848f37e30ed'
+        for first, second, result in [(project, frontend, 0), ('other', frontend, 1),
+                                     (project, 'other', 1)]:
+            self.tool('git', f'if [[ "$2" == project-template ]]; then echo {first}; else echo {second}; fi')
+            self.assertEqual(self.run_stage('doctor').returncode, result)
+        self.tool('git', f'if [[ "$2" == project-template ]]; then echo {project}; else echo {frontend}; fi')
+        (self.root / 'project-template/contracts/increment-note/increment_note.masm').unlink()
+        self.assertIn('Missing', self.run_stage('doctor').stderr)
+
+    def test_explicit_testnet_flag_reaches_host(self):
         self.env['MIDEN_ALLOW_TESTNET'] = '1'
         self.assertEqual(self.run_stage('testnet').returncode, 0)
-        self.assertIn('integration:cargo:run --bin increment_count --release --locked', self.log.read_text())
+        self.assertIn('integration:cargo:run --bin increment_count --release --locked -- --testnet', self.log.read_text())
 
     def test_node_versions_for_locked_frontend(self):
         for version, supported in [('18.20.8', False), ('20.18.1', False), ('20.19.0', True),
@@ -79,11 +89,15 @@ class JourneyTests(unittest.TestCase):
     def test_artifacts_validate_all_inputs_before_copying(self):
         package_dir = self.root / 'frontend-template/public/packages'
         package_dir.mkdir(parents=True)
-        source = self.root / 'project-template/contracts/counter-account/target/miden/release/out.masp'
+        source = self.root / 'project-template/contracts/target/counter-account.masp'
         source.parent.mkdir(parents=True)
         source.write_bytes(b'counter')
         self.assertNotEqual(self.run_stage('artifacts').returncode, 0)
         self.assertFalse((package_dir / 'counter-account.masp').exists())
+        (source.parent / 'increment-note.masp').write_bytes(b'note')
+        self.assertEqual(self.run_stage('artifacts').returncode, 0)
+        self.assertEqual((package_dir / 'counter-account.masp').read_bytes(), b'counter')
+        self.assertEqual((package_dir / 'increment-note.masp').read_bytes(), b'note')
 
     def test_local_validator_requires_explicit_stage_opt_in(self):
         result = self.run_stage('local')
@@ -91,13 +105,13 @@ class JourneyTests(unittest.TestCase):
         self.assertIn('MIDEN_ALLOW_LOCAL=1', result.stderr)
         self.assertFalse(self.log.exists())
 
-    def test_setup_rejects_overridden_contract_channel(self):
-        self.env['MIDENUP_TOOLCHAIN'] = '0.18.0'
+    def test_setup_rejects_wrong_host_toolchain(self):
+        self.tool('rustc', 'echo "rustc 1.99.0 (test)"')
         result = subprocess.run(['/bin/bash', str(self.root / 'setup.sh')], env=self.env,
                                 capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('MIDENUP_TOOLCHAIN overrides the project channel', result.stderr)
-        self.assertNotIn('midenup:install', self.log.read_text())
+        self.assertIn('expected the project\'s Rust 1.100.1', result.stderr)
+        self.assertNotIn('cargo:run', self.log.read_text())
 
     def test_setup_reports_failed_sdk_context_sync(self):
         self.tool('node', 'echo v20.20.2')
@@ -107,17 +121,17 @@ class JourneyTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('SDK context sync failed', result.stderr)
 
-    def test_setup_installs_project_channel_and_locks_frontend(self):
+    def test_setup_assembles_both_packages_and_locks_frontend(self):
         self.tool('node', 'echo v20.20.2')
         self.tool('yarn', 'if [[ "$1" == --version ]]; then echo 1.22.22; fi')
         result = subprocess.run(['/bin/bash', str(self.root / 'setup.sh')], env=self.env,
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.log.read_text()
-        self.assertIn('project-template:midenup:install\n', calls)
+        self.assertIn('project-template:rustc:--version', calls)
         self.assertNotIn('install stable', calls)
         self.assertIn('yarn:install --frozen-lockfile', calls)
-        self.assertIn('contracts/counter-account:miden:build --release', calls)
+        self.assertIn('project-template:cargo:run --release --locked --bin assemble', calls)
 
 if __name__ == '__main__':
     unittest.main()

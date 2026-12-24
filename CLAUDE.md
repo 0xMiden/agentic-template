@@ -5,10 +5,9 @@ This index supplements the workflow; it does not replace app validation gates.
 
 ## Release-matched context
 
-- Project: `190fbd12cfc0ef199362e23924274d1146909f1a`.
-- Frontend: `ea5778e7b3593096d3e4c9e10571211d025287bd`.
-- Contract channel: `project-template/miden-toolchain.toml` (0.17.0).
-- Host Rust 1.100.1 uses `project-template/Cargo.lock`. Contract builds use `project-template/contracts/rust-toolchain.toml` and the guest SDK in the contract manifests.
+- Project: `d179ff9589ba08427fa917d596c4216599731f60`.
+- Frontend: `3f884bc95dffb9db005b9c130d710848f37e30ed`.
+- Rust 1.100.1 runs the assembler and client with `project-template/Cargo.lock`. Read the two MASM projects under `contracts/` and the schema and linking code in `integration/src/packages.rs` before editing the counter.
 - Browser resolution: `frontend-template/package.json` and `yarn.lock`.
 - Rust/local-node patterns: `project-template/.claude/skills/`.
 - Browser API context (read these installed guides before using SDK APIs):
@@ -54,7 +53,7 @@ private-note transport or account-upgrade completion.
 
 This monorepo contains two Miden development templates as git submodules:
 
-- `project-template/` -- Miden smart contracts (Rust SDK). Account components, note scripts, transaction scripts, and integration tests.
+- `project-template/` -- MASM smart contracts and a native Rust host. Account components, note scripts, transaction scripts, and integration tests.
 - `frontend-template/` -- Miden web frontend (React + TypeScript + @miden-sdk/react). Browser-based UI that interacts with Miden contracts.
 
 Each sub-template has its own CLAUDE.md with detailed instructions, skills for domain-specific patterns, and hooks for automated verification. These load automatically when you start working in either directory.
@@ -82,7 +81,7 @@ This template supports two modes.
 
 3. Local-node validation **(GATE -- must pass before frontend)**
    - Write Rust client binaries in `project-template/integration/src/bin/` that exercise the full contract flow against a local Miden node
-   - The project submodule’s `increment_count` targets testnet. The root `local` stage validates the counter on an isolated Docker chain.
+   - The project’s `increment_count` requires a funded network (`--local` or `--testnet`). The root `local` stage validates the counter on an isolated Docker chain.
    - Follow the pinned local-node-validation skill when adapting this example to your app.
    - Verify: transaction success/failure paths, state transitions, note lifecycle, clean node logs
    - See the `local-node-validation` skill for the full checklist and setup guide
@@ -113,16 +112,16 @@ This template supports two modes.
 ## Automated Verification
 
 Hooks run automatically on every file edit:
-- Editing files in `project-template/contracts/` triggers `miden build --release` on the modified contract
+- Editing files in `project-template/contracts/` reassembles both MASM packages via the host
 - Editing files in `frontend-template/src/` triggers TypeScript type checking and affected test runs
 
 On task completion, a full verification runs: contract integration tests + frontend tests + typecheck + build.
 
 ## Quick Reference
 
-**Build a contract:**
+**Assemble the counter and note:**
 ```
-(cd project-template/contracts/counter-account && miden build --release)
+(cd project-template && cargo run --release --locked --bin assemble)
 ```
 
 **Run contract integration tests:**
@@ -157,8 +156,8 @@ Three skill sources are available to agents launched at the parent root. Every n
 | Skill | When to load it |
 |---|---|
 | `miden-concepts` | foundational Miden questions: actor model, accounts, notes, transactions, assets, privacy, P2ID/P2IDE/SWAP, Felt/Word semantics. |
-| `rust-sdk-patterns` | writing or reviewing Miden contract code (`#[component]`, `#[note]`, `#[tx_script]`), storage, native functions, asset handling, P2ID output notes, cross-component calls. |
-| `rust-sdk-pitfalls` | debugging contract code or asking about felt arithmetic, comparison ops, 4-Word arg limits, storage naming, no-std, P2ID roots, NoteType ctors, note-to-component boundaries, note input immutability. |
+| `rust-sdk-patterns` | legacy Rust guest projects only, writing or reviewing Miden contract code (`#[component]`, `#[note]`, `#[tx_script]`), storage, native functions, asset handling, P2ID output notes, cross-component calls. |
+| `rust-sdk-pitfalls` | legacy Rust guest projects only, debugging contract code or asking about felt arithmetic, comparison ops, 4-Word arg limits, storage naming, no-std, P2ID roots, NoteType ctors, note-to-component boundaries, note input immutability. |
 | `rust-sdk-testing-patterns` | writing MockChain integration tests: account / note creation, storage verification, multi-tx tests, output-note assertions, asset-bearing notes. |
 | `rust-sdk-source-guide` | advanced multi-contract patterns or exploring `protocol`, `compiler`, `rust-sdk`, `tutorials` source repos. Documents Plan Mode and verification-driven dev for contract work. |
 | `local-node-validation` | MockChain tests pass and the contract needs to be validated against a real local Miden node before the frontend phase. |
